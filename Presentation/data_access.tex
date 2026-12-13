@@ -1,0 +1,18 @@
+% File paths are relative to Presentation/. Compile through build.py.
+\newcommand{\Plot}[2][width=\linewidth]{\includegraphics[#1]{../src/results/plots/#2}}
+\newcommand{\Visual}[2][width=\linewidth]{\includegraphics[#1]{../src/results/visuals/#2}}
+\directlua{rl=dofile('data_access.lua');rl.check()}
+\newcommand{\D}[5]{\directlua{rl.print("\luaescapestring{#1}","\luaescapestring{#2}","\luaescapestring{#3}","\luaescapestring{#4}","\luaescapestring{#5}")}}
+\newcommand{\Diff}[6]{\directlua{rl.diff("\luaescapestring{#1}","\luaescapestring{#2}","\luaescapestring{#3}","\luaescapestring{#4}","\luaescapestring{#5}","\luaescapestring{#6}")}}
+\newcommand{\Distinct}[4]{\directlua{rl.distinct("\luaescapestring{#1}","\luaescapestring{#2}","\luaescapestring{#3}","\luaescapestring{#4}")}}
+\newcommand{\Core}[4]{\D{#1_summary}{algorithm=#2}{#3}{same}{#4}}
+\newcommand{\Late}[4]{\D{#1_summary}{algorithm=#2}{#3}{mean}{#4}}
+\newcommand{\Final}[5]{\D{final_greedy_evaluation_summary}{config_source=#1;setting=#2;algorithm=#3}{#4}{unique}{#5}}
+\newcommand{\Best}[3]{\D{hyperparameter_validation_best_configs}{algorithm=#1}{#2}{unique}{#3}}
+\newcommand{\Risk}[4]{\D{risk_sensitivity_summary}{cliff_reward=#1;algorithm=#2}{#3}{mean}{#4}}
+\newcommand{\RiskTrunc}[3]{\directlua{rl.trunc('risk_sensitivity_summary',"cliff_reward=\luaescapestring{#1};algorithm=\luaescapestring{#2}","\luaescapestring{#3}")}}
+\newcommand{\Lam}[4]{\D{lambda_sensitivity_summary}{lambda=#1;algorithm=SARSA(lambda)}{#2}{#3}{#4}}
+\newcommand{\Checkpt}[5]{\D{training_checkpoint_summary}{setting=#1;algorithm=#2;checkpoint_episode=#3}{#4}{unique}{#5}}
+\newcommand{\Rob}[4]{\D{seed_robustness_summary}{setting=stochastic;algorithm=#1;n_seeds_used=#2}{#3}{unique}{#4}}
+\newcommand{\SL}{SARSA($\lambda$)}
+\InputIfFileExists{.build/model_references.tex}{}{\PackageError{presentation}{Missing analytical references}{Run python build.py before compiling.}}

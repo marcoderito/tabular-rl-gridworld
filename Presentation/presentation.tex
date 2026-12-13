@@ -1,0 +1,628 @@
+\documentclass[aspectratio=169,10pt]{beamer}
+\usepackage{amsmath,amssymb,booktabs,graphicx,array,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\input{theme.tex}
+\input{data_access.tex}
+\title[Tabular Reinforcement Learning]{Tabular Reinforcement Learning in a Gridworld}
+\subtitle{Algorithm Comparison and Risk Sensitivity}
+\author[Marco De Rito]{Marco De Rito}
+\institute{University of Trieste}
+\date[Academic Year 2025/2026]{Academic Year 2025/2026}
+\begin{document}
+% Static scientific claims must be reviewed after any update to the original results.
+% Main presentation: 25 minutes. Appendix: discussion only.
+\begin{frame}
+\titlepage
+\end{frame}
+
+\begin{frame}{Project overview and research questions}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.43\textwidth}
+\textbf{Problem.} Navigate a custom grid with obstacles, uncertain movements and dangerous terminal states.
+\medskip
+\begin{center}
+\begin{tikzpicture}[node distance=3.5mm, every node/.style={draw=RLblue,rounded corners=2pt,fill=RLblue!8,align=center,font=\scriptsize,text width=39mm,minimum height=7mm}, >=Stealth]
+\node (a) {Custom Gridworld / MDP};
+\node[below=of a] (b) {Value Iteration and TD control};
+\node[below=of b] (c) {Repeated training and evaluation};
+\node[below=of c] (d) {Returns, outcomes and policies};
+\draw[->] (a)--(b);\draw[->](b)--(c);\draw[->](c)--(d);
+\end{tikzpicture}
+\end{center}
+\column{.54\textwidth}
+\begin{block}{RQ1 --- Algorithms and uncertainty}
+How do learning and greedy policies change between deterministic and stochastic transitions?
+\end{block}
+\begin{block}{RQ2 --- Risk sensitivity}
+How do success, cliff failure and non-completion respond to more severe cliff penalties?
+\end{block}
+\begin{block}{RQ3 --- Reliability of design choices}
+How do $\lambda$, hyperparameters, seeds and training budgets affect the outcomes?
+\end{block}
+\end{columns}
+\source{Report \S1; Projects.pdf, slides 6--7.}
+\end{frame}
+
+\begin{frame}{Custom Gridworld and MDP formulation}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\centering\Visual[width=\linewidth,height=.68\textheight,keepaspectratio]{01_custom_grid_layout.png}
+\column{.47\textwidth}
+\[\mathcal M=(\mathcal S,\mathcal A,P,R,\rho_0,\gamma)\]
+\begin{itemize}
+\item Custom \GridRows\,$\times$\,\GridCols\ grid; not a standard MiniGrid task.
+\item State index $s=r\,n_{\mathrm{cols}}+c$; \GridStates\ table positions, \ValidNonterminal\ valid non-terminal states.
+\item \GridActions\ cardinal actions; full observability.
+\item $P(s',r,d\mid s,a)$: exact transition distribution, with terminal flag $d$.
+\item Fixed start $S=(\StartRow,\StartCol)$; goal $G=(\GoalRow,\GoalCol)$ (zero-based).
+\item Goal/cliff terminate; the \MaxSteps-step cap stops sampling.
+\end{itemize}
+\end{columns}
+\source{Report \S\S1.1, 3.1--3.2; environment.py; MDP value iteration.pdf; Sutton and Barto, Ch. 3.}
+\end{frame}
+
+\begin{frame}{Transition dynamics and reward structure}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.53\textwidth}
+\textbf{Movement probabilities}
+\medskip
+\begin{center}
+\begin{tikzpicture}[scale=.7,>=Stealth]
+\draw[step=1,gray!60] (-1.5,-1.5) grid (1.5,1.5);
+\fill[RLblue!20](-.5,-.5)rectangle(.5,.5);
+\fill[RLblue](0,0)circle(.12);
+\draw[->,very thick,RLblue](0,.15)--(0,1.25) node[above,font=\scriptsize]{Intended};
+\draw[->,thick,gray!80!black](-.15,0)--(-1.25,0) node[above,font=\scriptsize]{Left};
+\draw[->,thick,gray!80!black](.15,0)--(1.25,0) node[above,font=\scriptsize]{Right};
+\end{tikzpicture}
+\medskip
+\begin{tabular}{lrrr}\toprule
+Current cell & Intended & Left & Right\\\midrule
+Deterministic &100\%&0\%&0\%\\
+Stochastic, non-W &\NormalIntended\%&\NormalSide\%&\NormalSide\%\\
+Stochastic, W &\WindIntended\%&\WindSide\%&\WindSide\%\\\bottomrule
+\end{tabular}
+\end{center}
+\column{.43\textwidth}
+\textbf{Transition-based rewards}
+\begin{center}
+\begin{tabular}{lr}\toprule
+Event & Reward\\\midrule
+Ordinary step & \NormalReward\\
+Wall bump & \WallReward\\
+Traffic (T) & \TrafficReward\\
+Risky shortcut (R) & \RiskyReward\\
+Goal (G) & \GoalReward\\
+Cliff (C), canonical & \CliffReward\\\bottomrule
+\end{tabular}
+\end{center}
+Wall or boundary: stay in the same position. Risky shortcuts are near hazardous cells, not a distinct risk probability.
+\end{columns}
+\takeaway{Wind depends on the departure cell; rewards depend on the destination or a wall bump.}
+\source{Report \S3.1; EnvConfig, action\_distribution, reward\_for\_transition.}
+\end{frame}
+
+\begin{frame}{Value functions and Value Iteration}
+\small
+\textbf{Discounted return and value functions}
+\[ G_t^{(\gamma)}=\sum_{k=0}^{T-t-1}\gamma^k R_{t+k+1},\qquad
+ V^\pi(s)=\mathbb E_\pi[G_t^{(\gamma)}\mid S_t=s].\]
+\[Q^\pi(s,a)=\mathbb E_\pi[G_t^{(\gamma)}\mid S_t=s,A_t=a].\]
+\textbf{Bellman optimality update (in-place)}
+\[ V(s)\leftarrow\max_a\underbrace{\sum_{s',r,d}P(s',r,d\mid s,a)\big[r+\gamma(1-d)V(s')\big]}_{q_V(s,a)},\qquad \pi(s)=\arg\max_a q_V(s,a).\]
+\begin{itemize}
+\item Complete model known: enumerate outcomes, not sampled transitions.
+\item Terminal continuation is zero. Stop when maximum sweep change is below \VITolerance.
+\item Stored VI sweeps: deterministic \D{deterministic_summary}{}{value_iteration_iterations}{same}{0}; stochastic \D{stochastic_summary}{}{value_iteration_iterations}{same}{0}.
+\end{itemize}
+\takeaway{Value Iteration is an informed planning reference, not a model-free learner.}
+\source{MDP value iteration.pdf; ValueIteration\_16March.ipynb; Sutton and Barto, Chs. 3--4; algorithms.py.}
+\end{frame}
+
+\begin{frame}{Model-free learning: SARSA, Q-Learning and SARSA($\lambda$)}
+\small
+\textbf{Shared one-step TD error:} $\delta_t=Y_t-Q(S_t,A_t)$; $Q(S_t,A_t)\leftarrow Q(S_t,A_t)+\alpha\delta_t$.
+\begin{block}{SARSA --- on-policy}
+\vspace{-1mm}\[Y_t=r+\gamma(1-d)Q(s',a'),\qquad a'\sim\pi_{\epsilon}.\]\vspace{-1mm}
+Uses the next action selected by the behavior policy.
+\end{block}
+\begin{block}{Q-Learning --- off-policy}
+\vspace{-1mm}\[Y_t=r+\gamma(1-d)\max_b Q(s',b).\]\vspace{-1mm}
+Learns toward a greedy target while still exploring.
+\end{block}
+\begin{block}{SARSA($\lambda$) --- accumulating eligibility traces}
+\vspace{-1mm}\[E(s,a)\leftarrow E(s,a)+1,\quad Q\leftarrow Q+\alpha\delta_t E,\quad E\leftarrow\gamma\lambda E.\]\vspace{-1mm}
+Same TD target as SARSA; the correction also reaches previously visited pairs.
+\end{block}
+\scriptsize All learners use $\epsilon$-greedy behavior. $d=1$ only for environmental termination, not truncation alone.
+\source{TabularControl.ipynb; TD and eligibility traces.pdf; Sutton and Barto, Chs. 6, 12; algorithms.py.}
+\end{frame}
+
+\begin{frame}{Software architecture and experimental protocol}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.43\textwidth}
+\centering
+\begin{tikzpicture}[node distance=3mm,every node/.style={draw=RLblue,fill=RLblue!8,rounded corners=2pt,align=center,font=\scriptsize,text width=44mm,minimum height=6mm},>=Stealth]
+\node(a){\texttt{run\_all\_experiments.py}};
+\node[below=of a](b){Environment + algorithms};
+\node[below=of b](c){Training / sensitivity / validation};
+\node[below=of c](d){Final greedy evaluation / robustness};
+\node[below=of d](e){Original CSVs, plots, policies};
+\node[below=of e](f){Notebook and Beamer report};
+\draw[->](a)--(b);\draw[->](b)--(c);\draw[->](c)--(d);\draw[->](d)--(e);\draw[->](e)--(f);
+\end{tikzpicture}
+\column{.55\textwidth}
+\textbf{Experimental stages}\par\smallskip
+
+{\scriptsize\begin{tabular}{lrrl}\toprule
+Phase & Train/seed & Seeds & Measure\\\midrule
+Core &\Core{stochastic}{SARSA}{n_episodes}{0}&\Final{canonical}{stochastic}{SARSA}{n_training_seeds}{0}&Training\\
+Risk &\D{risk_sensitivity_summary}{}{n_episodes}{same}{0}&\D{risk_sensitivity_summary}{cliff_reward=-100;algorithm=SARSA}{seed}{seeds}{0}&Training\\
+$\lambda$ &\D{lambda_sensitivity_summary}{}{n_episodes}{same}{0}&\D{lambda_sensitivity_summary}{lambda=0.3;algorithm=SARSA(lambda)}{seed}{seeds}{0}&Training\\
+Validation &\D{hyperparameter_validation_summary}{}{validation_episodes}{same}{0}&\D{hyperparameter_validation_summary}{}{n_validation_seeds}{same}{0}&Greedy\\
+Final &\Final{canonical}{stochastic}{SARSA}{n_train_episodes}{0}&\Final{canonical}{stochastic}{SARSA}{n_training_seeds}{0}&Greedy\\\bottomrule
+\end{tabular}}\par\medskip
+Validation and final testing: \D{hyperparameter_validation_raw}{}{n_eval_episodes}{same}{0} and \D{final_greedy_evaluation_summary}{}{n_eval_episodes}{same}{0} greedy episodes per trained policy, respectively.
+\medskip
+\textbf{Canonical parameters:} $\alpha=\Core{stochastic}{SARSA}{alpha}{2}$, $\gamma=\Core{stochastic}{SARSA}{gamma}{2}$, $\epsilon:\Core{stochastic}{SARSA}{eps_start}{2}\to\Core{stochastic}{SARSA}{eps_end}{2}$, $\lambda=\Core{stochastic}{SARSA(lambda)}{lambda}{1}$ (traces only). Linear exploration decay.
+\end{columns}
+\source{Report \S\S3.3--4.1; experiments.py, validation.py, evaluation.py, robustness.py.}
+\end{frame}
+
+\begin{frame}{Evaluation metrics and target scores}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\textbf{Measured outcomes}
+\begin{itemize}
+\item Undiscounted return: $G=\sum_{t=0}^{T-1}r_{t+1}$.
+\item Outcome rates: goal, cliff and neither at the step cap; mutually exclusive, sum to one.
+\item Episode length; agreement with VI on valid non-terminal states.
+\item Final-window training metrics differ from frozen greedy evaluation ($\epsilon=0$).
+\end{itemize}
+\column{.49\textwidth}
+\textbf{Model-derived references}
+\[G_{\rm det}^{\max}=(L-1)r_{\rm step}+R_G\]
+\[J_h^\pi(s)=\mathbb E_\pi[r+(1-d)J_{h-1}^\pi(s')],\ J_0=0\]
+$L=\SafeDistance$ moves; stochastic reference evaluates the discounted-optimal VI policy over the \MaxSteps-step horizon using undiscounted rewards.
+\end{columns}
+\begin{center}
+\begin{tabular}{lrr}\toprule
+Reference & Deterministic & Stochastic\\\midrule
+Greedy VI & \DetGreedy & \StoGreedy\\
+VI with final $\epsilon$ & \DetEps & \StoEps\\\bottomrule
+\end{tabular}
+\end{center}
+\takeaway{The stochastic benchmark is a policy-specific reference, not an absolute undiscounted upper bound.}
+\source{Report \S\S4.2--4.5; analytical model calculations (not observed results).}
+\end{frame}
+
+\begin{frame}{Learning under deterministic and stochastic dynamics}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}\centering
+\Plot[width=\linewidth,height=.43\textheight,keepaspectratio]{deterministic_learning_curves.png}
+\column{.49\textwidth}\centering
+\Plot[width=\linewidth,height=.43\textheight,keepaspectratio]{stochastic_learning_curves.png}
+\end{columns}
+\vspace{-1mm}
+\begin{center}\scriptsize
+\begin{tabular}{lrr}\toprule
+Undiscounted return & Deterministic & Stochastic\\\midrule
+Greedy VI &\DetGreedy&\StoGreedy\\
+VI with final $\epsilon$ &\DetEps&\StoEps\\\midrule
+SARSA (late training)&\Late{deterministic}{SARSA}{avg_return_last}{2}&\Late{stochastic}{SARSA}{avg_return_last}{2}\\
+Q-Learning (late training)&\Late{deterministic}{Q-Learning}{avg_return_last}{2}&\Late{stochastic}{Q-Learning}{avg_return_last}{2}\\
+\SL\ (late training)&\Late{deterministic}{SARSA(lambda)}{avg_return_last}{2}&\Late{stochastic}{SARSA(lambda)}{avg_return_last}{2}\\\bottomrule
+\end{tabular}\end{center}
+\scriptsize Curves: across-seed mean, trailing \SmoothWindow-episode smoothing. Table: last \Core{stochastic}{SARSA}{last_n}{0} episodes per seed. References are analytical, not VI learning curves.
+\source{RQ1; Report \S5.1; deterministic/stochastic summaries and original plots.}
+\end{frame}
+
+\begin{frame}{Learning speed and training checkpoints}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.58\textwidth}
+\centering\Plot[width=\linewidth,height=.65\textheight,keepaspectratio]{stochastic_checkpoint_return.png}
+\column{.40\textwidth}
+\textbf{Stochastic mean training return}\par\smallskip
+
+\begin{tabular}{lrr}\toprule
+Method & \Checkpt{stochastic}{SARSA}{5000}{checkpoint_episode}{0} & \Checkpt{stochastic}{SARSA}{10000}{checkpoint_episode}{0}\\\midrule
+SARSA &\Checkpt{stochastic}{SARSA}{5000}{avg_return_mean}{2}&\Checkpt{stochastic}{SARSA}{10000}{avg_return_mean}{2}\\
+Q-Learning &\Checkpt{stochastic}{Q-Learning}{5000}{avg_return_mean}{2}&\Checkpt{stochastic}{Q-Learning}{10000}{avg_return_mean}{2}\\
+\SL &\Checkpt{stochastic}{SARSA(lambda)}{5000}{avg_return_mean}{2}&\Checkpt{stochastic}{SARSA(lambda)}{10000}{avg_return_mean}{2}\\\bottomrule
+\end{tabular}\par\medskip
+Each checkpoint summarizes the preceding \Checkpt{stochastic}{SARSA}{5000}{window}{0} training episodes per seed, not a single episode or a greedy test. The original checkpoint plot shows means without error bars.
+\end{columns}
+\takeaway{Q-Learning learns faster in the observed stochastic runs, but late-training returns are close.}
+\source{RQ1/RQ3; Report \S5.2; training\_checkpoint\_summary.csv; robustness.py.}
+\end{frame}
+
+\begin{frame}{Final greedy policy evaluation}
+\small
+\textbf{Deterministic, canonical configurations}
+\begin{center}\begin{tabular}{lrrr}\toprule
+Algorithm & Return & Goal (\%) & Steps\\\midrule
+SARSA &\Final{canonical}{deterministic}{SARSA}{eval_avg_return_mean}{2}&\Final{canonical}{deterministic}{SARSA}{eval_success_rate_mean}{p2}&\Final{canonical}{deterministic}{SARSA}{eval_episode_length_mean}{1}\\
+Q-Learning &\Final{canonical}{deterministic}{Q-Learning}{eval_avg_return_mean}{2}&\Final{canonical}{deterministic}{Q-Learning}{eval_success_rate_mean}{p2}&\Final{canonical}{deterministic}{Q-Learning}{eval_episode_length_mean}{1}\\
+\SL &\Final{canonical}{deterministic}{SARSA(lambda)}{eval_avg_return_mean}{2}&\Final{canonical}{deterministic}{SARSA(lambda)}{eval_success_rate_mean}{p2}&\Final{canonical}{deterministic}{SARSA(lambda)}{eval_episode_length_mean}{1}\\\bottomrule
+\end{tabular}\end{center}
+\textbf{Stochastic, canonical configurations}
+\begin{center}\begin{tabular}{lrrrrrr}\toprule
+Algorithm & Return & SD & Goal (\%) & Cliff (\%) & Trunc. (\%) & Steps\\\midrule
+SARSA & \Final{canonical}{stochastic}{SARSA}{eval_avg_return_mean}{3} & \Final{canonical}{stochastic}{SARSA}{eval_avg_return_std_across_seeds}{2} & \Final{canonical}{stochastic}{SARSA}{eval_success_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA}{eval_failure_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA}{eval_truncation_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA}{eval_episode_length_mean}{2}\\
+Q-Learning & \Final{canonical}{stochastic}{Q-Learning}{eval_avg_return_mean}{3} & \Final{canonical}{stochastic}{Q-Learning}{eval_avg_return_std_across_seeds}{2} & \Final{canonical}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2} & \Final{canonical}{stochastic}{Q-Learning}{eval_failure_rate_mean}{p2} & \Final{canonical}{stochastic}{Q-Learning}{eval_truncation_rate_mean}{p2} & \Final{canonical}{stochastic}{Q-Learning}{eval_episode_length_mean}{2}\\
+\SL & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{3} & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_avg_return_std_across_seeds}{2} & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_success_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_failure_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_truncation_rate_mean}{p2} & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_episode_length_mean}{2}\\
+\bottomrule\end{tabular}\end{center}
+\takeaway{SARSA has the highest canonical stochastic mean return; Q-Learning has the highest success rate.}
+\source{RQ1; Report \S5.3; final\_greedy\_evaluation\_summary.csv. SD is across seed-level means.}
+\end{frame}
+
+\begin{frame}{Spatial policies and Value Iteration agreement}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}\centering
+\textbf{Value Iteration (reference)}\par
+\Visual[width=\linewidth,height=.325\textheight,keepaspectratio]{03_value_iteration_policy.png}\par
+\textbf{Q-Learning --- \Final{canonical}{stochastic}{Q-Learning}{policy_similarity_to_vi_mean}{p2}\%}\par
+\Visual[width=\linewidth,height=.325\textheight,keepaspectratio]{05_q_learning_policy.png}
+\column{.49\textwidth}\centering
+\textbf{SARSA --- \Final{canonical}{stochastic}{SARSA}{policy_similarity_to_vi_mean}{p2}\%}\par
+\Visual[width=\linewidth,height=.325\textheight,keepaspectratio]{04_sarsa_policy.png}\par
+\textbf{\SL\ --- \Final{canonical}{stochastic}{SARSA(lambda)}{policy_similarity_to_vi_mean}{p2}\%}\par
+\Visual[width=\linewidth,height=.325\textheight,keepaspectratio]{06_sarsa_lambda_policy.png}
+\end{columns}
+Maps: representative canonical stochastic policies; percentages: across-seed exact action agreement on valid non-terminal states. Example at $(1,6)$: VI up, Q-Learning left (zero-based). Ties may differ.
+\source{RQ1; Report \S5.4; original visuals; final\_greedy\_evaluation\_summary.csv.}
+\end{frame}
+
+\begin{frame}{Sensitivity to cliff penalties}
+\small
+Only the terminal cliff reward changes; transition probabilities and other training parameters remain fixed.
+\begin{center}
+\begin{tabular}{rlrrrr}\toprule
+Cliff reward & Algorithm & Goal (\%) & Cliff (\%) & Trunc. (\%) & Return\\\midrule
+\D{risk_sensitivity_summary}{cliff_reward=-20;algorithm=SARSA}{cliff_reward}{same}{0} & SARSA & \Risk{-20}{SARSA}{success_rate_last}{p2} & \Risk{-20}{SARSA}{failure_rate_last}{p2} & \RiskTrunc{-20}{SARSA}{p2} & \Risk{-20}{SARSA}{avg_return_last}{2}\\
+ & Q-Learning & \Risk{-20}{Q-Learning}{success_rate_last}{p2} & \Risk{-20}{Q-Learning}{failure_rate_last}{p2} & \RiskTrunc{-20}{Q-Learning}{p2} & \Risk{-20}{Q-Learning}{avg_return_last}{2}\\
+ & \SL & \Risk{-20}{SARSA(lambda)}{success_rate_last}{p2} & \Risk{-20}{SARSA(lambda)}{failure_rate_last}{p2} & \RiskTrunc{-20}{SARSA(lambda)}{p2} & \Risk{-20}{SARSA(lambda)}{avg_return_last}{2}\\
+\midrule
+\D{risk_sensitivity_summary}{cliff_reward=-50;algorithm=SARSA}{cliff_reward}{same}{0} & SARSA & \Risk{-50}{SARSA}{success_rate_last}{p2} & \Risk{-50}{SARSA}{failure_rate_last}{p2} & \RiskTrunc{-50}{SARSA}{p2} & \Risk{-50}{SARSA}{avg_return_last}{2}\\
+ & Q-Learning & \Risk{-50}{Q-Learning}{success_rate_last}{p2} & \Risk{-50}{Q-Learning}{failure_rate_last}{p2} & \RiskTrunc{-50}{Q-Learning}{p2} & \Risk{-50}{Q-Learning}{avg_return_last}{2}\\
+ & \SL & \Risk{-50}{SARSA(lambda)}{success_rate_last}{p2} & \Risk{-50}{SARSA(lambda)}{failure_rate_last}{p2} & \RiskTrunc{-50}{SARSA(lambda)}{p2} & \Risk{-50}{SARSA(lambda)}{avg_return_last}{2}\\
+\midrule
+\D{risk_sensitivity_summary}{cliff_reward=-100;algorithm=SARSA}{cliff_reward}{same}{0} & SARSA & \Risk{-100}{SARSA}{success_rate_last}{p2} & \Risk{-100}{SARSA}{failure_rate_last}{p2} & \RiskTrunc{-100}{SARSA}{p2} & \Risk{-100}{SARSA}{avg_return_last}{2}\\
+ & Q-Learning & \Risk{-100}{Q-Learning}{success_rate_last}{p2} & \Risk{-100}{Q-Learning}{failure_rate_last}{p2} & \RiskTrunc{-100}{Q-Learning}{p2} & \Risk{-100}{Q-Learning}{avg_return_last}{2}\\
+ & \SL & \Risk{-100}{SARSA(lambda)}{success_rate_last}{p2} & \Risk{-100}{SARSA(lambda)}{failure_rate_last}{p2} & \RiskTrunc{-100}{SARSA(lambda)}{p2} & \Risk{-100}{SARSA(lambda)}{avg_return_last}{2}\\
+\bottomrule\end{tabular}
+\end{center}
+\takeaway{Under the strongest tested penalty, SARSA and \SL\ rarely fall but almost never complete the task. Q-Learning still reaches the goal frequently.}
+\scriptsize Late-training means across seeds, not greedy evaluation. Returns across penalties use different reward functions. No explicit risk constraint or formal risk-sensitive objective was implemented.
+\source{RQ2; Report \S\S5.5, 6.2; risk\_sensitivity\_summary.csv.}
+\end{frame}
+
+\begin{frame}{Eligibility traces and seed robustness}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.39\textwidth}
+\textbf{Isolated $\lambda$ sensitivity}\par\smallskip
+
+\begin{tabular}{rrr}\toprule
+$\lambda$ & Return & SD\\\midrule
+\Lam{0}{lambda}{same}{1} & \Lam{0}{avg_return_last}{mean}{2} & \Lam{0}{avg_return_last}{sd}{2}\\
+\Lam{0.3}{lambda}{same}{1} & \Lam{0.3}{avg_return_last}{mean}{2} & \Lam{0.3}{avg_return_last}{sd}{2}\\
+\Lam{0.7}{lambda}{same}{1} & \Lam{0.7}{avg_return_last}{mean}{2} & \Lam{0.7}{avg_return_last}{sd}{2}\\
+\Lam{0.9}{lambda}{same}{1} & \Lam{0.9}{avg_return_last}{mean}{2} & \Lam{0.9}{avg_return_last}{sd}{2}\\
+\bottomrule\end{tabular}\par\medskip
+Intermediate traces perform best in this sweep; longer persistence is not necessarily beneficial.
+\column{.59\textwidth}
+\centering\Plot[width=\linewidth,height=.57\textheight,keepaspectratio]{seed_robustness_return.png}
+\figcap{Nested subsets of existing seeds. Bars: approximate $1.96\,SD/\sqrt n$; for one seed the SD is not estimable (stored plot uses zero).}
+\end{columns}
+\takeaway{The estimate depends on both trace persistence and across-seed variability.}
+\source{RQ3; Report \S\S5.6--5.7; lambda\_sensitivity\_summary.csv; original robustness plot.}
+\end{frame}
+
+\begin{frame}{Hyperparameter validation and final comparison}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\textbf{Validation-selected configurations}\par\smallskip
+
+\begin{tabular}{lrrrr}\toprule
+Algorithm & $\alpha$ & $\epsilon_f$ & $\lambda$ & Score\\\midrule
+SARSA & \Best{SARSA}{alpha}{2} & \Best{SARSA}{eps_end}{2} & -- & \Best{SARSA}{validation_score}{2}\\
+Q-Learning & \Best{Q-Learning}{alpha}{2} & \Best{Q-Learning}{eps_end}{2} & -- & \Best{Q-Learning}{validation_score}{2}\\
+\SL & \Best{SARSA(lambda)}{alpha}{2} & \Best{SARSA(lambda)}{eps_end}{2} & \Best{SARSA(lambda)}{lambda}{1} & \Best{SARSA(lambda)}{validation_score}{2}\\
+\bottomrule\end{tabular}\par\medskip
+Selection maximizes mean undiscounted greedy return in stochastic validation. Tie-breaks: success, fewer falls, shorter episodes.
+\column{.49\textwidth}
+\textbf{Stochastic final greedy return}\par\smallskip
+
+\begin{tabular}{lrrr}\toprule
+Algorithm & Canon. & Selected & $\Delta$\\\midrule
+SARSA & \Final{canonical}{stochastic}{SARSA}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA}{eval_avg_return_mean}{2} & \Diff{final_greedy_evaluation_summary}{config_source=validation_selected;setting=stochastic;algorithm=SARSA}{config_source=canonical;setting=stochastic;algorithm=SARSA}{eval_avg_return_mean}{unique}{s2}\\
+Q-Learning & \Final{canonical}{stochastic}{Q-Learning}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{Q-Learning}{eval_avg_return_mean}{2} & \Diff{final_greedy_evaluation_summary}{config_source=validation_selected;setting=stochastic;algorithm=Q-Learning}{config_source=canonical;setting=stochastic;algorithm=Q-Learning}{eval_avg_return_mean}{unique}{s2}\\
+\SL & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Diff{final_greedy_evaluation_summary}{config_source=validation_selected;setting=stochastic;algorithm=SARSA(lambda)}{config_source=canonical;setting=stochastic;algorithm=SARSA(lambda)}{eval_avg_return_mean}{unique}{s2}\\
+\bottomrule\end{tabular}\par\medskip
+Q-Learning success: \Final{canonical}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2}\% $\to$ \Final{validation_selected}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2}\%. Reduced-budget validation and full training differ in decay duration and seed count.
+\end{columns}
+\takeaway{The selected Q-Learning configuration improves return, but not success; the selected SARSA variants worsen return.}
+\source{RQ3; Report \S5.8; hyperparameter\_validation\_best\_configs.csv; final\_greedy\_evaluation\_summary.csv.}
+\end{frame}
+
+\begin{frame}{Critical discussion and limitations}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.47\textwidth}
+\begin{block}{What the evidence supports}
+\begin{itemize}
+\item Learning speed, completion and return are distinct.
+\item Changing cliff costs can change completion dramatically, without changing physical transition risk.
+\item Trace persistence and joint hyperparameters affect observed performance.
+\item Repeated seeds improve the basis for comparison.
+\end{itemize}
+\end{block}
+\column{.47\textwidth}
+\begin{block}{What remains uncertain}
+\begin{itemize}
+\item One fully observable grid and fixed start; finite seeds.
+\item VI knows the model and optimizes discounted return.
+\item No policy maps for every penalty, no formal statistical tests.
+\item No sensitivity analysis of $\gamma$ or the step limit.
+\end{itemize}
+\end{block}
+\end{columns}
+\smallskip\textbf{Potential future work:} save policies and trajectories for all cliff variants; test hyperparameter selection with more seeds or comparable training budgets. Policy Iteration is an alternative model-based planning method taught in the course.
+\source{Report \S\S6--7; MDP policy iteration.pdf; Projects.pdf, slides 6--7, 11.}
+\end{frame}
+
+\begin{frame}{Conclusions}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.31\textwidth}
+\begin{block}{RQ1 --- Algorithms}
+\centering
+\textbf{SARSA return}\par {\Large\Final{canonical}{stochastic}{SARSA}{eval_avg_return_mean}{s3}}\par
+\smallskip\textbf{Q-Learning success}\par {\Large\Final{canonical}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2}\%}\par
+\smallskip\raggedright No single canonical method leads on all stochastic metrics.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{RQ2 --- Risk}
+\centering
+\textbf{SARSA truncation}\par {\Large\RiskTrunc{-100}{SARSA}{p2}\%}\par
+\smallskip\textbf{\SL\ truncation}\par {\Large\RiskTrunc{-100}{SARSA(lambda)}{p2}\%}\par
+\smallskip\raggedright Cliff reward \D{risk_sensitivity_summary}{cliff_reward=-100;algorithm=SARSA}{cliff_reward}{same}{0} can hinder completion.
+\end{block}
+\column{.31\textwidth}
+\begin{block}{RQ3 --- Reliability}
+\centering
+\textbf{Best isolated $\lambda$}\par {\Large\Lam{0.3}{lambda}{same}{1}}\par
+\smallskip\textbf{Selected Q-Learning return}\par {\Large\Final{validation_selected}{stochastic}{Q-Learning}{eval_avg_return_mean}{s3}}\par
+\smallskip\raggedright Validation and seed checks remain essential.
+\end{block}
+\end{columns}
+\begin{exampleblock}{Final takeaway}
+Effective reinforcement learning requires a balance between expected return, task completion, reward design and the reliability of experimental evidence.
+\end{exampleblock}
+\source{Report \S7; original summaries. RQ1/RQ3: greedy testing; RQ2: late training.}
+\end{frame}
+
+\begin{frame}{References and AI use disclosure}
+\small
+\textbf{Course references}
+\begin{itemize}
+\item Sutton and Barto, \emph{Reinforcement Learning: An Introduction}, Chs. 3, 4, 6, 12 (RLbook2020.pdf).
+\item Lecture notes: MDP value iteration, MDP policy iteration, TD and eligibility traces.
+\item Course notebooks: TabularControl, ValueIteration\_16March, ValueEstimationModelFree.
+\item Projects.pdf, slides 5--7 and 10--11: examination requirements.
+\end{itemize}
+\textbf{Project evidence:} Tabular RL Gridworld report, Python source and original saved results.
+\source{Report \S8; Projects.pdf.}
+\end{frame}
+
+\appendix
+\begin{frame}{Appendix A1 --- MDP and transition model}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.48\textwidth}
+\textbf{State space}
+\begin{itemize}
+\item Index $s=r\,n_{\rm cols}+c$; walls excluded from valid positions.
+\item \ValidNonterminal\ valid non-terminal states; $G$ and $C$ terminal.
+\item $\rho_0(s)=\mathbf1\{s=s_{\rm start}\}$.
+\item $\mathcal A=\{\mathrm{up,right,down,left}\}$.
+\end{itemize}
+\textbf{Two interfaces}\par
+\texttt{transition\_model(s,a)} enumerates outcomes; \texttt{step(a)} samples the same distribution.
+\column{.49\textwidth}
+\textbf{Transition model}
+\[p(u\mid s,a)=\begin{cases}q(s)&u=a\\(1-q(s))/2&u=a\pm90^\circ\\0&\text{otherwise.}\end{cases}\]
+In deterministic mode $q=1$; in stochastic mode $q=\NormalIntended/100$ outside W and $q=\WindIntended/100$ in W. Blocked movement leaves the state unchanged. Outcomes with identical $(s',r,d)$ are merged.
+\medskip
+Terminal states return zero reward on further model queries; no continuation in TD targets.
+\end{columns}
+\source{environment.py; Report \S3.2; MDP value iteration.pdf.}
+\end{frame}
+
+\begin{frame}{Appendix A2 --- Bellman equations and Value Iteration}
+\small
+\textbf{Bellman expectation:}
+\[V^\pi(s)=\sum_a\pi(a\mid s)\sum_{s',r,d}P(s',r,d\mid s,a)[r+\gamma(1-d)V^\pi(s')].\]
+\textbf{Bellman optimality:}
+\[V^*(s)=\max_a\sum_{s',r,d}P(s',r,d\mid s,a)[r+\gamma(1-d)V^*(s')].\]
+\begin{itemize}
+\item Discounted Bellman optimality operator is a $\gamma$-contraction in sup norm for $0\leq\gamma<1$.
+\item Implementation: initialize $V=0$, sweep valid non-terminal states in place; update the greedy action using the current action values.
+\item Stop at $\max_s|V_{\rm new}(s)-V_{\rm old}(s)|<\VITolerance$ or the configured maximum of \VIMaxIterations\ sweeps.
+\item Ties: first maximum via \texttt{np.argmax}. Alternative: Policy Iteration alternates policy evaluation and improvement.
+\end{itemize}
+\source{MDP value iteration.pdf; MDP policy iteration.pdf; ValueIteration\_16March.ipynb; algorithms.py.}
+\end{frame}
+
+\begin{frame}{Appendix A3 --- Temporal Difference Learning}
+\small
+\textbf{Illustrative numerical example from the report (not experimental results).}
+
+Suppose $Q(s,a)=2$, $r=-1$, $Q(s',a')=4$, $\max_bQ(s',b)=6$, with $\gamma=0.95$, $\alpha=0.1$ and a non-terminal transition.
+\begin{center}\begin{tabular}{lll}\toprule
+ & SARSA & Q-Learning\\\midrule
+TD target & $-1+0.95(4)=2.8$ & $-1+0.95(6)=4.7$\\
+TD error & $2.8-2=0.8$ & $4.7-2=2.7$\\
+New estimate & $2+0.1(0.8)=2.08$ & $2+0.1(2.7)=2.27$\\\bottomrule
+\end{tabular}\end{center}
+\begin{itemize}
+\item Bootstrapping: use the current estimate of a successor rather than waiting for the whole return.
+\item With terminal reward $-50$, target is simply $-50$ (illustrative); the update gives $-3.2$.
+\item With truncation alone, the implementation retains the successor bootstrap but ends the sampling episode.
+\end{itemize}
+\source{Report \S2.3; TabularControl.ipynb; ValueEstimationModelFree.ipynb; Sutton and Barto, Ch. 6.}
+\end{frame}
+
+\begin{frame}{Appendix A4 --- SARSA($\lambda$) and eligibility traces}
+\small
+\textbf{Backward view (implemented)}
+\[e_t(s,a)=\gamma\lambda e_{t-1}(s,a)+\mathbf1\{S_t=s,A_t=a\},\qquad Q_{t+1}=Q_t+\alpha\delta_t e_t.\]
+\[e_t(s,a)=\sum_{k=0}^t(\gamma\lambda)^{t-k}\mathbf1\{S_k=s,A_k=a\}.\]
+Traces reset at the start of each episode. $\lambda=0$ recovers the one-step SARSA update. A recently visited pair receives a larger fraction of the current error.
+\par\medskip
+\textbf{Forward-view intuition (course, fixed-policy evaluation)}
+\[T^\lambda V=(1-\lambda)\sum_{n\ge1}\lambda^{n-1}(T^\pi)^nV,\quad 0\le\lambda<1.\]
+The course connects multi-step targets and traces under fixed-policy assumptions. This is not a proof of convergence for the project's online, changing-policy control experiment.
+\source{TD and eligibility traces.pdf, sections 1--2; Sutton and Barto, Ch. 12; algorithms.py.}
+\end{frame}
+
+\begin{frame}{Appendix A5 --- Exploration and training parameters}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.5\textwidth}
+\textbf{$\epsilon$-greedy behavior}
+\[\pi_\epsilon(a\mid s)=(1-\epsilon)\mathbf1\{a=a^*(s)\}+\frac{\epsilon}{|\mathcal A|}.\]
+\[\epsilon_e=\epsilon_0+\frac{e}{N-1}(\epsilon_f-\epsilon_0),\quad 0\le e<N\]
+For $N>1$, zero-based episode index. In the code the fraction is clipped and the denominator is at least one.
+\par\medskip
+Training explores; final evaluation freezes the learned greedy policy.
+\column{.48\textwidth}
+\textbf{Canonical stochastic configuration}
+\begin{center}\begin{tabular}{lr}\toprule
+Parameter & Value\\\midrule
+$\alpha$ &\Core{stochastic}{SARSA}{alpha}{2}\\
+$\gamma$ &\Core{stochastic}{SARSA}{gamma}{2}\\
+$\epsilon_0$ &\Core{stochastic}{SARSA}{eps_start}{2}\\
+$\epsilon_f$ &\Core{stochastic}{SARSA}{eps_end}{2}\\
+$\lambda$ (SARSA traces) &\Core{stochastic}{SARSA(lambda)}{lambda}{1}\\
+Episodes per seed &\Core{stochastic}{SARSA}{n_episodes}{0}\\
+Final window &\Core{stochastic}{SARSA}{last_n}{0}\\
+Max steps &\MaxSteps\\\bottomrule
+\end{tabular}\end{center}
+\end{columns}
+\source{TabularControl.ipynb; algorithms.py; Report \S4.1; stochastic\_summary.csv.}
+\end{frame}
+
+\begin{frame}{Appendix A6 --- Analytical target score derivation}
+\small
+\textbf{Deterministic maximum.} Manhattan distance is a lower bound. Breadth-first search finds an ordinary-cost safe route of \SafeDistance\ movements, attaining it. No nonterminal movement earns more than the ordinary reward. Therefore
+\[G^{\max}=(\SafeDistance-1)(\NormalReward)+\GoalReward=\DetTarget.\]
+\textbf{Finite-horizon evaluation of a fixed policy.} Construct expected immediate reward $R_{sa}=\sum_{s',r,d}P(s',r,d\mid s,a)r$ and nonterminal transition matrix $P^0_{sas'}$ by retaining $d=0$ outcomes.
+\[r_\pi(s)=\sum_a\pi(a\mid s)R_{sa},\quad P_\pi^0(s,s')=\sum_a\pi(a\mid s)P^0_{sas'}.\]
+\[J_0=0,\quad J_h=r_\pi+P^0_\pi J_{h-1},\qquad J_{\MaxSteps}(s_{\mathrm{start}}).\]
+This recurrence uses the same $\epsilon$-greedy mixture as the notebook; no training or rollout is performed. VI itself uses discounted optimization with no time index.
+\source{Report \S\S4.4--4.5, cells 31--35; environment.py; model\_references.py.}
+\end{frame}
+
+\begin{frame}{Appendix A7 --- Evaluation metrics and statistical aggregation}
+\small
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}
+\textbf{Per seed:} average the relevant episode window or greedy test episodes. Return, success, failure and length are recorded; truncation is the remaining outcome.
+\[\bar x=\frac1n\sum_i x_i,\qquad SD=\sqrt{\frac{\sum_i(x_i-\bar x)^2}{n-1}}\]
+\[SEM=SD/\sqrt n,\qquad CI_{\rm approx}=\bar x\pm1.96\,SEM\]
+SD estimates dispersion across seeds, SEM the precision of the mean. One seed cannot estimate sample SD. No significance tests are claimed.
+\column{.49\textwidth}
+\textbf{Policy agreement}
+\[A(\pi,\pi_{VI})=\frac1{|\mathcal S_{NT}|}\sum_{s\in\mathcal S_{NT}}\mathbf1\{\pi(s)=\pi_{VI}(s)\}.\]
+Exclude walls and terminal states. Equal weights across states, not visitation frequencies. Different tied actions may yield equal values.
+\medskip
+\textbf{Final evaluation:} \Final{canonical}{stochastic}{SARSA}{n_eval_episodes}{0} greedy tests per frozen policy, \Final{canonical}{stochastic}{SARSA}{n_training_seeds}{0} training seeds. Error bars on saved final plots are SEM, not SD.
+\end{columns}
+\source{Report \S\S4.2--4.3, 5.3, 5.7; experiments.py, evaluation.py, robustness.py, plotting.py.}
+\end{frame}
+
+\begin{frame}{Appendix A8 --- Supplementary training and policy results}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{.49\textwidth}\centering
+\Plot[width=\linewidth,height=.40\textheight,keepaspectratio]{deterministic_checkpoint_return.png}\par
+\Visual[width=\linewidth,height=.29\textheight,keepaspectratio]{02_value_iteration_value_function.png}
+\column{.49\textwidth}\centering
+\textbf{Representative example trajectories}\par
+\begin{tabular}{cc}
+\Visual[width=.46\linewidth,height=.29\textheight,keepaspectratio]{07_value_iteration_example_path.png}&\Visual[width=.46\linewidth,height=.29\textheight,keepaspectratio]{08_sarsa_example_path.png}\\
+VI & SARSA\\
+\Visual[width=.46\linewidth,height=.29\textheight,keepaspectratio]{09_q_learning_example_path.png}&\Visual[width=.46\linewidth,height=.29\textheight,keepaspectratio]{10_sarsa_lambda_example_path.png}\\
+Q-Learning & \SL\\
+\end{tabular}
+\end{columns}
+Single example paths illustrate possible trajectories, not expected outcomes; the VI value map uses discounted values.
+\source{Original visuals and deterministic checkpoint plot; Report \S5.4; visualization.py.}
+\end{frame}
+
+\begin{frame}{Appendix A9 --- Extended sensitivity and robustness analysis}
+\scriptsize
+\begin{columns}[T,onlytextwidth]
+\column{.51\textwidth}
+\textbf{$\lambda$ sweep: late-training outcomes (\%)}
+\begin{center}\begin{tabular}{rrrrr}\toprule
+$\lambda$ & Return & Goal & Cliff & Trunc.\\\midrule
+\Lam{0}{lambda}{same}{1} & \Lam{0}{avg_return_last}{mean}{2} & \Lam{0}{success_rate_last}{mean}{p2} & \Lam{0}{failure_rate_last}{mean}{p2} & \directlua{rl.trunc("lambda_sensitivity_summary","lambda=0;algorithm=SARSA(lambda)","p2")}\\
+\Lam{0.3}{lambda}{same}{1} & \Lam{0.3}{avg_return_last}{mean}{2} & \Lam{0.3}{success_rate_last}{mean}{p2} & \Lam{0.3}{failure_rate_last}{mean}{p2} & \directlua{rl.trunc("lambda_sensitivity_summary","lambda=0.3;algorithm=SARSA(lambda)","p2")}\\
+\Lam{0.7}{lambda}{same}{1} & \Lam{0.7}{avg_return_last}{mean}{2} & \Lam{0.7}{success_rate_last}{mean}{p2} & \Lam{0.7}{failure_rate_last}{mean}{p2} & \directlua{rl.trunc("lambda_sensitivity_summary","lambda=0.7;algorithm=SARSA(lambda)","p2")}\\
+\Lam{0.9}{lambda}{same}{1} & \Lam{0.9}{avg_return_last}{mean}{2} & \Lam{0.9}{success_rate_last}{mean}{p2} & \Lam{0.9}{failure_rate_last}{mean}{p2} & \directlua{rl.trunc("lambda_sensitivity_summary","lambda=0.9;algorithm=SARSA(lambda)","p2")}\\
+\bottomrule\end{tabular}\end{center}
+\textbf{Return estimates by seed subset (mean $\pm$ SD)}
+\begin{center}\begin{tabular}{rlll}\toprule
+$n$ & SARSA & Q-Learning & \SL\\\midrule
+\Rob{SARSA}{1}{n_seeds_used}{0} & \Rob{SARSA}{1}{avg_return_last_mean}{2} (n/a) & \Rob{Q-Learning}{1}{avg_return_last_mean}{2} (n/a) & \Rob{SARSA(lambda)}{1}{avg_return_last_mean}{2} (n/a)\\
+\Rob{SARSA}{3}{n_seeds_used}{0} & \Rob{SARSA}{3}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA}{3}{avg_return_last_std}{2} & \Rob{Q-Learning}{3}{avg_return_last_mean}{2} $\pm$ \Rob{Q-Learning}{3}{avg_return_last_std}{2} & \Rob{SARSA(lambda)}{3}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA(lambda)}{3}{avg_return_last_std}{2}\\
+\Rob{SARSA}{5}{n_seeds_used}{0} & \Rob{SARSA}{5}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA}{5}{avg_return_last_std}{2} & \Rob{Q-Learning}{5}{avg_return_last_mean}{2} $\pm$ \Rob{Q-Learning}{5}{avg_return_last_std}{2} & \Rob{SARSA(lambda)}{5}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA(lambda)}{5}{avg_return_last_std}{2}\\
+\Rob{SARSA}{10}{n_seeds_used}{0} & \Rob{SARSA}{10}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA}{10}{avg_return_last_std}{2} & \Rob{Q-Learning}{10}{avg_return_last_mean}{2} $\pm$ \Rob{Q-Learning}{10}{avg_return_last_std}{2} & \Rob{SARSA(lambda)}{10}{avg_return_last_mean}{2} $\pm$ \Rob{SARSA(lambda)}{10}{avg_return_last_std}{2}\\
+\bottomrule\end{tabular}\end{center}
+\column{.47\textwidth}
+\centering\Plot[width=\linewidth,height=.37\textheight,keepaspectratio]{lambda_learning_curves.png}\par
+\Plot[width=\linewidth,height=.31\textheight,keepaspectratio]{seed_robustness_success_rate.png}
+\end{columns}
+Full cliff outcome table: slide 13. One-seed SD is unavailable. Subsets reuse stored seeds, not new independent experiments.
+\source{Report \S\S5.5--5.7; lambda\_sensitivity\_summary.csv; seed\_robustness\_summary.csv; original plots.}
+\end{frame}
+
+\begin{frame}{Appendix A10 --- Hyperparameter validation and final evaluation}
+\scriptsize
+\textbf{Candidate grid (from original validation summary):}
+$\alpha\in\{\Distinct{hyperparameter_validation_summary}{}{alpha}{2}\}$;
+$\epsilon_f\in\{\Distinct{hyperparameter_validation_summary}{}{eps_end}{2}\}$;
+$\lambda\in\{\Distinct{hyperparameter_validation_summary}{algorithm=SARSA(lambda)}{lambda}{1}\}$ for \SL\ only.
+\medskip
+\begin{columns}[T,onlytextwidth]
+\column{.62\textwidth}
+\textbf{Greedy comparison (return; selected goal and trunc. in \%)}
+\begin{center}\begin{tabular}{llrrrr}\toprule
+Setting & Method & Canon. R & Sel. R & Sel. Goal & Sel. Trunc.\\\midrule
+Det. & SARSA & \Final{canonical}{deterministic}{SARSA}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{SARSA}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{SARSA}{eval_success_rate_mean}{p2} & \Final{validation_selected}{deterministic}{SARSA}{eval_truncation_rate_mean}{p2}\\
+ & Q-Learning & \Final{canonical}{deterministic}{Q-Learning}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{Q-Learning}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{Q-Learning}{eval_success_rate_mean}{p2} & \Final{validation_selected}{deterministic}{Q-Learning}{eval_truncation_rate_mean}{p2}\\
+ & \SL & \Final{canonical}{deterministic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Final{validation_selected}{deterministic}{SARSA(lambda)}{eval_success_rate_mean}{p2} & \Final{validation_selected}{deterministic}{SARSA(lambda)}{eval_truncation_rate_mean}{p2}\\
+\midrule
+Sto. & SARSA & \Final{canonical}{stochastic}{SARSA}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA}{eval_success_rate_mean}{p2} & \Final{validation_selected}{stochastic}{SARSA}{eval_truncation_rate_mean}{p2}\\
+ & Q-Learning & \Final{canonical}{stochastic}{Q-Learning}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{Q-Learning}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2} & \Final{validation_selected}{stochastic}{Q-Learning}{eval_truncation_rate_mean}{p2}\\
+ & \SL & \Final{canonical}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2} & \Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_success_rate_mean}{p2} & \Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_truncation_rate_mean}{p2}\\
+\bottomrule\end{tabular}\end{center}
+Selected configurations do not uniformly improve full-budget testing. Inspect all outcomes before choosing a configuration.
+\column{.36\textwidth}
+\centering\Plot[width=\linewidth,height=.55\textheight,keepaspectratio]{hyperparameter_validation_top_configs.png}
+\end{columns}
+\source{Report \S5.8; hyperparameter\_validation\_summary.csv; final\_greedy\_evaluation\_summary.csv; original validation plot.}
+\end{frame}
+\end{document}
