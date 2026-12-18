@@ -3,4 +3,4 @@
 \beamer@sectionintoc {3}{RQ1: algorithms and uncertainty}{9}{0}{3}
 \beamer@sectionintoc {4}{RQ2: cliff penalty sensitivity}{13}{0}{4}
 \beamer@sectionintoc {5}{RQ3: reliability and validation}{14}{0}{5}
-\beamer@sectionintoc {6}{Conclusions}{18}{0}{6}
+\beamer@sectionintoc {6}{Conclusions}{17}{0}{6}

@@ -178,79 +178,213 @@ Wall or boundary: stay in the same position. Risky shortcuts are near hazardous 
 \note{Distinguish choosing an action from the movement actually executed. Wind depends on the departure state. A risky shortcut does not add a separate slip probability.}
 \end{frame}
 
-\begin{frame}{Value functions: planning and learning}
+\begin{frame}{Value functions: model-based planning and model-free learning}
 \small
-\textbf{Value functions describe expected discounted future reward}
-\[
- G_t=\sum_{k=0}^{T-t-1}\gamma^k R_{t+k+1},\qquad
- V^\pi(s)=\mathbb E_\pi[G_t\mid S_t=s],\quad
- Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a].
-\]
-\begin{columns}[T,onlytextwidth]
-\column{.49\textwidth}
-\begin{block}{Model-based planning: Value Iteration}
-\texttt{transition\_model(s,a)} supplies all outcomes and their probabilities.
-\[
- V(s)\leftarrow\max_a q_V(s,a)
-\]
-\[
- q_V(s,a)=\sum_{s',r,d}P(s',r,d\mid s,a)
- [r+\gamma(1-d)V(s')].
-\]
-Extract $\pi(s)=\arg\max_a q_V(s,a)$.
-\end{block}
-\column{.49\textwidth}
-\begin{block}{Model-free learning: TD control}
-\texttt{step(a)} supplies one observed transition $(s,a,r,s')$.
-\[
- Q(s,a)\leftarrow Q(s,a)+\alpha\delta_t
-\]
-Estimate action values using sampled experience and bootstrapping. Extract a greedy policy from the learned $Q$-table.
-\end{block}
-\end{columns}
-\textbf{VI is an informed reference:} in-place Bellman updates stop at tolerance \VITolerance. It uses no training episodes.
-\source{MDP value iteration.pdf; ValueIteration\_16March.ipynb; ValueEstimationModelFree.ipynb; TabularControl.ipynb; algorithms.py.}
-\note{Value functions are a concept, not an algorithm. VI knows P and computes expectations. Model-free learners estimate Q from sampled rewards and subsequent states. VI optimizes discounted return; measured episode return is often undiscounted.}
-\end{frame}
 
+\textbf{1. General concepts: expected discounted return}
+
+\[
+ G_t=\sum_{k=0}^{T-t-1}\gamma^k R_{t+k+1}
+ \quad
+ V^\pi(s)=\mathbb E_\pi[G_t\mid S_t=s]
+ \quad
+ Q^\pi(s,a)=\mathbb E_\pi[G_t\mid S_t=s,A_t=a]
+\]
+
+{\footnotesize
+$G_t$: discounted return;
+$V^\pi$: value of a state;
+$Q^\pi$: value of a state-action pair under policy $\pi$;
+$\gamma$: discount factor.\par}
+
+\smallskip
+
+\textbf{2. How are these values used in this project?}
+
+\begin{columns}[T,onlytextwidth]
+
+\column{.47\textwidth}
+
+\begin{block}{Model-based: Value Iteration}
+\footnotesize
+
+Known transition probabilities $P(s',r,d\mid s,a)$:
+
+{\centering
+$\displaystyle q_V(s,a)=
+\sum_{s',r,d}P(s',r,d\mid s,a)
+[r+\gamma(1-d)V(s')]$\par
+
+\smallskip
+
+$\displaystyle V(s)\leftarrow\max_a q_V(s,a)$\par}
+
+As $V$ approaches $V^*$, $q_V$ approaches $Q^*$.
+Select $\pi(s)=\arg\max_a q_V(s,a)$.
+
+\end{block}
+
+\column{.47\textwidth}
+
+\begin{block}{Model-free: TD control}
+\footnotesize
+
+Use a sampled transition $(s,a,r,s',d)$:
+
+{\centering
+$\displaystyle r+\gamma(1-d)\,\text{estimated future value}$\par}
+
+\smallskip
+
+SARSA, Q-Learning and \SL\ estimate $Q$ directly
+from experience (bootstrapping). Extract
+$\pi(s)=\arg\max_a Q(s,a)$.
+
+\end{block}
+
+\end{columns}
+
+\vspace{1mm}
+
+{\footnotesize
+$d=1$ at environmental termination, $0$ otherwise.\par}
+
+\textbf{Same objective:}
+maximize expected discounted return.
+VI is the model-based reference.
+
+\source{MDP value iteration.pdf; ValueIteration\_16March.ipynb;
+ValueEstimationModelFree.ipynb; TabularControl.ipynb; algorithms.py.}
+
+\note{
+Value functions are general concepts, not algorithms.
+VI repeatedly applies the Bellman optimality operator
+to estimate V-star; the model turns V into action values.
+TD control estimates action values directly from sampled
+transitions, without enumerating the model.
+In the bootstrapped target future value is zero at
+environmental termination.
+SARSA targets the behavior policy;
+Q-Learning targets greedy continuation.
+The finite training protocol does not guarantee optimality.
+}
+
+\end{frame}
 \begin{frame}{Model-free control: three learning algorithms}
 \small
-\textbf{Same behavior during training:} $\epsilon$-greedy action selection. The difference is the TD target $Y_t$.
-\[
- \delta_t=Y_t-Q(s,a),\qquad Q(s,a)\leftarrow Q(s,a)+\alpha\delta_t.
-\]
-\begin{columns}[T,onlytextwidth]
-\column{.49\textwidth}
-\begin{block}{SARSA (on-policy)}
-\[
- Y_t=r+\gamma(1-d)Q(s',a'),\quad a'\sim\pi_\epsilon
-\]
-Uses the next action actually selected, including exploratory choices.
-\end{block}
-\column{.49\textwidth}
-\begin{block}{Q-Learning (off-policy)}
-\[
- Y_t=r+\gamma(1-d)\max_b Q(s',b)
-\]
-Uses the best estimated next action even though the agent explores.
-\end{block}
-\end{columns}
-\smallskip
-\textbf{Example (illustrative):} $Q(s,a)=2$, $r=-1$, $\gamma=.95$, $\alpha=.1$; chosen next value $4$, best next value $6$.
-\begin{center}
-{\scriptsize\begin{tabular}{lrrr}\toprule
- & Target & TD error & Updated $Q(s,a)$\\\midrule
-SARSA & $2.80$ & $0.80$ & $2.08$\\
-Q-Learning & $4.70$ & $2.70$ & $2.27$\\\bottomrule
-\end{tabular}}
-\end{center}
-\textbf{SARSA($\lambda$):} same SARSA target, but also update earlier visited pairs:
-$z(s,a)\leftarrow z(s,a)+1$, $Q\leftarrow Q+\alpha\delta_t z$, $z\leftarrow\gamma\lambda z$.
-Traces reset each episode. $d=1$ only for environmental termination.
-\source{TabularControl.ipynb; TD and eligibility traces.pdf; Report \S2.3; algorithms.py.}
-\note{Both methods explore. SARSA learns the returns associated with its exploratory behavior, while Q-Learning uses a greedy target. The numeric example is pedagogical, not measured data. For either algorithm with d=1 the target is just r. At lambda=0 the trace update becomes one-step SARSA.}
-\end{frame}
 
+\textbf{Common behavior:}
+$\epsilon$-greedy action selection during training.\par
+
+\smallskip
+
+{\centering
+$\displaystyle
+\delta_t=Y_t-Q(s,a)
+\qquad
+Q(s,a)\leftarrow Q(s,a)+\alpha\delta_t$\par}
+
+{\footnotesize
+$\delta_t$: TD error;
+$Y_t$: TD target;
+$Q(s,a)$: current estimate.
+One-step update.\par}
+
+\vspace{-2mm}
+
+\begin{columns}[T,onlytextwidth]
+
+\column{.47\textwidth}
+
+\begin{block}{SARSA (on-policy)}
+\footnotesize
+
+{\centering
+$\displaystyle Y_t=r+\gamma(1-d)Q(s',a')$\par}
+
+Uses the next action $a'\sim\pi_\epsilon$
+actually selected, including exploration.
+
+\end{block}
+
+\column{.47\textwidth}
+
+\begin{block}{Q-Learning (off-policy)}
+\footnotesize
+
+{\centering
+$\displaystyle Y_t=r+\gamma(1-d)\max_b Q(s',b)$\par}
+
+Uses the highest estimated next action value,
+even while exploring.
+
+\end{block}
+
+\end{columns}
+
+\vspace{-1mm}
+
+\begin{block}{SARSA($\lambda$) (on-policy with eligibility traces)}
+\footnotesize
+
+Same TD target as SARSA, but updates previously
+visited state-action pairs too.\par
+
+{\centering
+$\displaystyle
+z(s,a)\leftarrow z(s,a)+1,
+\qquad
+Q\leftarrow Q+\alpha\delta_t z,
+\qquad
+z\leftarrow\gamma\lambda z$\par}
+
+Traces reset each episode.
+$\lambda=0$ reduces to one-step SARSA.
+
+\end{block}
+
+\vspace{-1mm}
+
+{\scriptsize
+\begin{tabular}{@{}p{.48\textwidth}p{.48\textwidth}@{}}
+
+$s,a$: current state/action
+&
+$s',a'$: next state/selected action\\
+
+$r$: immediate reward
+&
+$b$: candidate next action\\
+
+$\alpha$: learning rate; $\gamma$: discount factor
+&
+$\epsilon$: random-action probability;
+$\pi_\epsilon$: behavior policy\\
+
+$\lambda$: trace decay; $z$: trace table
+&
+$d$: termination flag (not truncation)
+
+\end{tabular}\par}
+
+\source{TabularControl.ipynb; TD and eligibility traces.pdf;
+Report \S2.3; algorithms.py.}
+
+\note{
+The TD error is target minus current estimate.
+A positive error raises the estimate;
+a negative one lowers it.
+In SARSA, the next chosen action is part of the target.
+Q-Learning assumes greedy continuation when constructing
+its target.
+The same epsilon-greedy rule does not imply the same
+learned policies.
+When d=1 the target is just r.
+Eligibility traces spread the TD error across recently
+visited pairs; Q and z are tables and the update is elementwise.
+}
+
+\end{frame}
 \section{Experimental protocol}
 \begin{frame}{Canonical configuration: the baseline for comparison}
 \small
@@ -387,37 +521,116 @@ Q-Learning & \Core{stochastic}{Q-Learning}{alpha}{2} & \Core{stochastic}{Q-Learn
 }
 \end{tikzpicture}
 \end{center}
-
 \vspace{-2.5mm}
 
-
-{\scriptsize All training starts with a fresh $Q$-table and linearly decaying $\epsilon$-greedy behavior (except E, which reuses results).
-Greedy tests freeze $\arg\max_a Q(s,a)$, use $\epsilon=0$ and perform no updates.\par}
-\vspace{.5mm}
-{\setlength{\tabcolsep}{3pt}\renewcommand{\arraystretch}{1.05}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{.17\textwidth}
->{\raggedright\arraybackslash}p{.07\textwidth}
->{\raggedright\arraybackslash}p{.43\textwidth}
->{\raggedright\arraybackslash}p{.265\textwidth}@{}}
-\toprule
-\textbf{Stage} & \textbf{Env.} & \textbf{Training or analysis} & \textbf{Greedy policy test}\\\midrule
-\textcolor{RoadOne}{\textbf{A}} Core & D/S & Canonical: \NTrain\ episodes $\times$ \NSeeds\ seeds & None (training outcomes)\\
-\textcolor{RoadOne}{\textbf{B}} Canonical & D/S & Retrain canonical, same full budget & \NSeeds\ policies $\times$ \NEval\ episodes\\
-\textcolor{RoadTwo}{\textbf{C}} Cliff & S & Canonical except cliff reward & None (training outcomes)\\
-\textcolor{RoadThree}{\textbf{D}} $\lambda$ & S & Canonical \SL\ except $\lambda$ & None (training outcomes)\\
-\textcolor{RoadThree}{\textbf{E}} Seeds & S & Reuse A; change seed subset size & None (existing training data)\\
-\textcolor{RoadThree}{\textbf{F}} Validation & S & \ValCount\ candidates; \ValN\ episodes $\times$ \ValSeeds\ seeds & \ValSeeds\ policies $\times$ \ValEval\ per candidate\\
-\textcolor{RoadThree}{\textbf{G}} Retest & D/S & Retrain F-selected at full budget; compare B & \NSeeds\ policies $\times$ \NEval\ episodes\\
-\bottomrule
-\end{tabular}\par}
-\smallskip
 {\scriptsize
-\textcolor{RoadOne}{\textbf{RQ1}} Algorithms and uncertainty\quad
-\textcolor{RoadTwo}{\textbf{RQ2}} Risk\quad
-\textcolor{RoadThree}{\textbf{RQ3}} Reliability\quad
-D = deterministic; S = stochastic.\par}
-\source{Report \S\S3.3--4.1; run\_all\_experiments.py and imported modules. Stage labels are analytical.}
-\note{Training means generating exploratory episodes and updating Q. Testing means extracting one greedy policy per independent training seed and running new episodes without learning. B retrains canonical policies. G compares those B results with newly trained selected configurations. C and D do not have a final greedy test. E does not run training again. Each module calls the shared environment and algorithm functions.}
+Training = fresh $Q$ and decaying $\epsilon$-greedy behavior.
+Greedy test = after training, frozen policy ($\epsilon=0$),
+no updates.\par}
+
+\vspace{.5mm}
+
+{\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.09}
+
+\begin{tabular}{
+@{}
+>{\raggedright\arraybackslash}p{.205\textwidth}
+>{\centering\arraybackslash}p{.06\textwidth}
+>{\raggedright\arraybackslash}p{.345\textwidth}
+>{\centering\arraybackslash}p{.15\textwidth}
+>{\centering\arraybackslash}p{.164\textwidth}
+@{}
+}
+
+\toprule
+
+\textbf{Experiment} &
+\textbf{Env.} &
+\textbf{Configuration / factor changed} &
+\textbf{Training} &
+\textbf{Greedy test}\\
+
+\midrule
+
+\textcolor{RoadOne}{\textbf{A}} Baseline
+& D/S
+& Canonical; compare transition models
+& $\NTrain\times\NSeeds$
+& --\\
+
+\textcolor{RoadOne}{\textbf{B}} Policy test
+& D/S
+& Canonical; retrain
+& $\NTrain\times\NSeeds$
+& $\NSeeds\times\NEval$\\
+
+\textcolor{RoadTwo}{\textbf{C}} Cliff
+& S
+& Canonical except cliff reward
+& $\NTrain\times\NSeeds$
+& --\\
+
+\textcolor{RoadThree}{\textbf{D}} Lambda
+& S
+& \SL\ only; vary $\lambda$
+& $\NTrain\times\NSeeds$
+& --\\
+
+\textcolor{RoadThree}{\textbf{E}} Seed robustness
+& S
+& Reuse A; vary seed subset
+& --
+& --\\
+
+\textcolor{RoadThree}{\textbf{F}} Validation
+& S
+& \ValCount\ candidates; vary hyperparameters
+& $\ValN\times\ValSeeds$
+& $\ValSeeds\times\ValEval$\\
+
+\textcolor{RoadThree}{\textbf{G}} Final retest
+& D/S
+& Retrain F-selected; compare with B
+& $\NTrain\times\NSeeds$
+& $\NSeeds\times\NEval$\\
+
+\bottomrule
+
+\end{tabular}\par}
+
+\smallskip
+
+{\scriptsize
+
+\textbf{Training:} episodes $\times$ seeds.
+\textbf{Greedy test:} policies $\times$ episodes per policy.
+Each for one algorithm, configuration and environment.
+D/S = deterministic/stochastic.\par
+
+\textcolor{RoadOne}{\textbf{RQ1}} Algorithms and uncertainty
+\quad
+\textcolor{RoadTwo}{\textbf{RQ2}} Risk
+\quad
+\textcolor{RoadThree}{\textbf{RQ3}} Reliability.\par
+}
+
+\source{Report \S\S3.3--4.1;
+run\_all\_experiments.py and imported modules.}
+
+\note{
+A trains the baseline separately in D and S.
+B retrains canonical policies for the greedy comparison.
+C and D measure training outcomes, not frozen policies.
+E uses existing A results; no new run.
+F trains and greedily evaluates every candidate at
+reduced budget, then selects the best per algorithm.
+G trains the selected configurations at full budget and
+compares with B.
+The table shows the number of episodes per seed and policies
+per configuration/environment, not totals across algorithms.
+}
+
 \end{frame}
 
 \section{RQ1: algorithms and uncertainty}
@@ -597,78 +810,172 @@ Subsets contain the first $n$ existing seeds, not new training or independent gr
 \note{Seed controls pseudorandom behavior and environment draws. The subsets are nested and use already trained runs, not new independent experiments. More seeds improve the opportunity to estimate dispersion, not the algorithm itself; the mean and interval need not change monotonically.}
 \end{frame}
 
-\begin{frame}{RQ3: hyperparameter search and validation budget}
+\begin{frame}{RQ3: hyperparameter selection and full-budget retest}
 \small
-\Stage{Stage F --- stochastic environment only; reduced-budget greedy tests}
+
+\Stage{Stages F and G --- validation selects configurations;
+full-budget tests compare policies}
+
 \begin{columns}[T,onlytextwidth]
-\column{.47\textwidth}
-\textbf{Candidate grid}\par\smallskip
-{\footnotesize\setlength{\tabcolsep}{3pt}\begin{tabular}{ll}\toprule
-$\alpha$ & \Distinct{hyperparameter_validation_summary}{}{alpha}{2}\\
-$\epsilon_f$ & \Distinct{hyperparameter_validation_summary}{}{eps_end}{2}\\
-$\lambda$ (\SL) & \Distinct{hyperparameter_validation_summary}{algorithm=SARSA(lambda)}{lambda}{1}\\\bottomrule
-\end{tabular}}
+
+\column{.41\textwidth}
+
+\textbf{1. Candidate search (S)}
 \par\smallskip
-Fixed: $\gamma=\D{hyperparameter_validation_summary}{}{gamma}{same}{2}$, $\epsilon_0=\D{hyperparameter_validation_raw}{}{eps_start}{same}{2}$, canonical cliff reward and step cap.
+
+{\footnotesize
+\begin{tabular}{@{}ll@{}}
+
+$\alpha$ &
+\Distinct{hyperparameter_validation_summary}{}{alpha}{2}\\
+
+$\epsilon_f$ &
+\Distinct{hyperparameter_validation_summary}{}{eps_end}{2}\\
+
+$\lambda$ (\SL) &
+\Distinct{hyperparameter_validation_summary}
+{algorithm=SARSA(lambda)}{lambda}{1}
+
+\end{tabular}\par}
+
+\textbf{\ValCount\ candidates.} Other settings fixed.
+
+\column{.57\textwidth}
+
+\textbf{2. Validation (F)}
+\ValN\ episodes $\times$ \ValSeeds\ seeds per candidate.
+
+Select highest mean greedy return per algorithm.
+
 \par\smallskip
-\textbf{\ValCount\ candidates:} \D{hyperparameter_validation_summary}{algorithm=SARSA}{candidate_id}{count}{0} SARSA, \D{hyperparameter_validation_summary}{algorithm=Q-Learning}{candidate_id}{count}{0} Q-Learning, \D{hyperparameter_validation_summary}{algorithm=SARSA(lambda)}{candidate_id}{count}{0} \SL.
-\column{.50\textwidth}
-\textbf{Selection protocol}
-\begin{enumerate}
-\item Train each candidate for \ValN\ episodes with \ValSeeds\ seeds.
-\item Test \ValEval\ greedy episodes per frozen policy.
-\item Select the highest mean undiscounted greedy return per algorithm.
-\end{enumerate}
-{\footnotesize Tie-breaks: higher goal rate, fewer falls, shorter episodes.}
+
+\textbf{3. Full-budget retest (G)}
+\NTrain\ episodes $\times$ \NSeeds\ seeds.
+
+Retrain selected configurations in D and S,
+compare with B.
+
+\par
+
+{\footnotesize
+Greedy episodes per policy: F = \ValEval, G = \NEval.}
+
 \end{columns}
+
+\medskip
+
+\textbf{Stochastic results: canonical vs selected}
+
 \begin{center}
-{\footnotesize\setlength{\tabcolsep}{5pt}\renewcommand{\arraystretch}{1.05}
-\begin{tabular}{lrr}\toprule
- & Validation (F) & Full training / retest (G)\\\midrule
-Episodes per seed & \ValN & \NTrain\\
-Training seeds & \ValSeeds & \NSeeds\\
-Training episodes per configuration & \number\numexpr\ValN*\ValSeeds\relax & \number\numexpr\NTrain*\NSeeds\relax\\\bottomrule
+
+{\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.16}
+
+\begin{tabular}{llrrr}
+
+\toprule
+
+& Selected
+& Validation
+& Full-budget return
+& Full-budget goal (\%)\\
+
+Algorithm
+& $(\alpha,\epsilon_f,\lambda)$
+& Return (F)
+& Canon. $\to$ Selected
+& Canon. $\to$ Selected\\
+
+\midrule
+
+SARSA
+&
+$\Best{SARSA}{alpha}{2},\
+\Best{SARSA}{eps_end}{2},\ {-}$
+&
+\Best{SARSA}{validation_score}{2}
+&
+$\Final{canonical}{stochastic}{SARSA}{eval_avg_return_mean}{2}
+\to
+\Final{validation_selected}{stochastic}{SARSA}{eval_avg_return_mean}{2}$
+&
+$\Final{canonical}{stochastic}{SARSA}{eval_success_rate_mean}{p2}
+\to
+\Final{validation_selected}{stochastic}{SARSA}{eval_success_rate_mean}{p2}$\\
+
+Q-Learning
+&
+$\Best{Q-Learning}{alpha}{2},\
+\Best{Q-Learning}{eps_end}{2},\ {-}$
+&
+\Best{Q-Learning}{validation_score}{2}
+&
+$\Final{canonical}{stochastic}{Q-Learning}{eval_avg_return_mean}{2}
+\to
+\Final{validation_selected}{stochastic}{Q-Learning}{eval_avg_return_mean}{2}$
+&
+$\Final{canonical}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2}
+\to
+\Final{validation_selected}{stochastic}{Q-Learning}{eval_success_rate_mean}{p2}$\\
+
+\SL
+&
+$\Best{SARSA(lambda)}{alpha}{2},\
+\Best{SARSA(lambda)}{eps_end}{2},\
+\Best{SARSA(lambda)}{lambda}{1}$
+&
+\Best{SARSA(lambda)}{validation_score}{2}
+&
+$\Final{canonical}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2}
+\to
+\Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_avg_return_mean}{2}$
+&
+$\Final{canonical}{stochastic}{SARSA(lambda)}{eval_success_rate_mean}{p2}
+\to
+\Final{validation_selected}{stochastic}{SARSA(lambda)}{eval_success_rate_mean}{p2}$\\
+
+\bottomrule
+
 \end{tabular}}
+
 \end{center}
-\textbf{Trade-off:} the reduced training budget and seed count make the search practical, but change the exploration decay duration and the reliability of the estimate.
-\source{Report \S5.8; validation.py; validation summary and raw CSVs.}
-\note{Only stochastic candidates are validated. Train each candidate for fewer episodes and on fewer seeds to control computational cost. Evaluate each frozen candidate greedily, rank by mean return within each algorithm and use higher goal rate, lower cliff rate and shorter episode length as tie-breaks. The same number of test episodes cannot compensate for fewer independent training policies.}
-\end{frame}
 
-\begin{frame}{RQ3: from validation to full-budget performance}
-\small
-\Stage{Stages F and G --- greedy scores; selected vs canonical configurations}
-\textbf{Validation:} select by mean greedy return per algorithm. Retest the selected configurations at full budget in both environments.
-\vspace{-1mm}\begin{center}
-{\scriptsize\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{lrrrrrrrr}\toprule
- &\multicolumn{3}{c}{Selected parameters}& F: Score &\multicolumn{2}{c}{G: Return (S)}&\multicolumn{2}{c}{G: Goal\% (S)}\\
-\cmidrule(lr){2-4}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
-Algorithm & $\alpha$ & $\epsilon_f$ & $\lambda$ & Return & Canon. & Selected & Canon. & Selected\\\midrule
-\TransferRow{SARSA}{SARSA}{--}
-\TransferRow{Q-Learning}{Q-Learning}{--}
-\TransferRow{\SL}{SARSA(lambda)}{\Best{SARSA(lambda)}{lambda}{1}}
-\bottomrule\end{tabular}}
-\end{center}\vspace{-1mm}
-\begin{columns}[T,onlytextwidth]
-\column{.49\textwidth}
-\textbf{Hyperparameter interactions}\par
-\begin{itemize}
-\item At $\alpha=.20$, SARSA scores \D{hyperparameter_validation_summary}{algorithm=SARSA;alpha=0.2;eps_end=0.01}{validation_score}{unique}{1} with $\epsilon_f=.01$ but \D{hyperparameter_validation_summary}{algorithm=SARSA;alpha=0.2;eps_end=0.05}{validation_score}{unique}{1} with $.05$.
-\item Q-Learning favors $\alpha=.05$. High $\lambda$ often performs poorly in the joint grid.
-\end{itemize}
-\column{.49\textwidth}
-\textbf{Transfer after full training}\par
-\begin{itemize}
-\item Q-Learning improves stochastic return toward VI (\StoGreedy), but goal rate falls.
-\item SARSA and \SL\ lose return in S. In D, only selected \SL\ sometimes truncates ( \Final{validation_selected}{deterministic}{SARSA(lambda)}{eval_truncation_rate_mean}{p0}\% of tests).
-\end{itemize}
-\end{columns}
-\textbf{Limitation:} validation uses fewer seeds and shorter training. Their separate effects on transfer are not identified by this experiment.
-\source{Report \S\S5.8, 6.3; hyperparameter\_validation\_summary.csv, best configs and final greedy summary. D/S = deterministic/stochastic.}
-\note{The selected parameters are conditional on short-budget stochastic validation. Final evaluation uses fresh episodes after longer training. The canonical results are reused from B. Selected deterministic SARSA and Q-Learning retain the target while SARSA(lambda) sometimes reaches the cap. Gamma and initial epsilon were fixed; their isolated effects were not tested. No claim that seed count or training length matters more than hyperparameters is justified.}
-\end{frame}
+\vspace{-1mm}
 
+\textbf{Result:}
+only Q-Learning improves stochastic return;
+all three lose goal rate.
+In D, selected \SL\ truncates in
+\Final{validation_selected}{deterministic}
+{SARSA(lambda)}{eval_truncation_rate_mean}{p0}\% of tests.
+
+\par\smallskip
+
+\textbf{Limitation:}
+a smaller training budget and fewer seeds can affect selection.
+Their separate effects are not isolated.
+
+\source{Report \S\S5.8, 6.3; validation.py;
+hyperparameter validation and final greedy CSVs.
+D/S = deterministic/stochastic.}
+
+\note{
+The search uses every combination of three learning rates
+and three final exploration values, and four trace values
+for SARSA(lambda).
+Gamma, initial epsilon, cliff penalty and cap remain fixed.
+Selection is based on average undiscounted greedy return;
+ties use higher success, fewer falls, then shorter episodes.
+The full-budget canonical results are reused from B.
+Q-Learning improves return but loses goal rate.
+Selected SARSA(lambda) truncates in deterministic tests;
+selected SARSA and Q-Learning retain the deterministic target.
+Fewer seeds and shorter training make validation less
+expensive but do not identify their individual effects.
+}
+
+\end{frame}
 \section{Conclusions}
 \begin{frame}{Conclusions and implications}
 \small

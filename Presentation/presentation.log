@@ -1,4 +1,4 @@
-This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)  (format=lualatex 2026.6.1)  18 DEC 2026 03:14
+This is LuaHBTeX, Version 1.24.0 (TeX Live 2026)  (format=lualatex 2026.6.1)  18 DEC 2026 15:41
  restricted system commands enabled.
  file:line:error style messages enabled.
 **presentation.tex
@@ -1042,67 +1042,73 @@ LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <7> not available
 (Font)              Font shape `TU/lmss/m/sl' tried instead on input line 179.
  [4
 
-] [5
+]
+LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <8> not available
+(Font)              Font shape `TU/lmss/m/sl' tried instead on input line 272.
+ [5
 
-] [6
+]
+LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <12> not available
+(Font)              Font shape `TU/lmss/m/sl' tried instead on input line 387.
+ [6
 
 ] [7
 
 ] [8
 
 ]
-<../src/results/plots/deterministic_learning_curves.png, id=227, 722.7pt x 433.
+<../src/results/plots/deterministic_learning_curves.png, id=243, 722.7pt x 433.
 62pt>
 File: ../src/results/plots/deterministic_learning_curves.png Graphic file (type
  png)
 <use ../src/results/plots/deterministic_learning_curves.png>
 Package luatex.def Info: ../src/results/plots/deterministic_learning_curves.png
-  used on input line 450.
+  used on input line 663.
 (luatex.def)             Requested size: 239.51505pt x 143.71037pt.
  [9
 
 <../src/results/plots/deterministic_learning_curves.png>]
-<../src/results/plots/stochastic_learning_curves.png, id=237, 722.7pt x 433.62p
+<../src/results/plots/stochastic_learning_curves.png, id=253, 722.7pt x 433.62p
 t>
 File: ../src/results/plots/stochastic_learning_curves.png Graphic file (type pn
 g)
 <use ../src/results/plots/stochastic_learning_curves.png>
 Package luatex.def Info: ../src/results/plots/stochastic_learning_curves.png  u
-sed on input line 473.
+sed on input line 686.
 (luatex.def)             Requested size: 260.34297pt x 156.20232pt.
  [10
 
 <../src/results/plots/stochastic_learning_curves.png>] [11
 
 ]
-<../src/results/visuals/03_value_iteration_policy.png, id=256, 636.3045pt x 498
+<../src/results/visuals/03_value_iteration_policy.png, id=272, 636.3045pt x 498
 .3345pt>
 File: ../src/results/visuals/03_value_iteration_policy.png Graphic file (type p
 ng)
 <use ../src/results/visuals/03_value_iteration_policy.png>
 Package luatex.def Info: ../src/results/visuals/03_value_iteration_policy.png  
-used on input line 522.
+used on input line 735.
 (luatex.def)             Requested size: 90.66461pt x 71.0058pt.
-<../src/results/visuals/05_q_learning_policy.png, id=257, 636.3045pt x 498.3345
+<../src/results/visuals/05_q_learning_policy.png, id=273, 636.3045pt x 498.3345
 pt>
 File: ../src/results/visuals/05_q_learning_policy.png Graphic file (type png)
 <use ../src/results/visuals/05_q_learning_policy.png>
 Package luatex.def Info: ../src/results/visuals/05_q_learning_policy.png  used 
-on input line 522.
+on input line 735.
 (luatex.def)             Requested size: 90.66461pt x 71.0058pt.
-<../src/results/visuals/04_sarsa_policy.png, id=258, 636.3045pt x 498.3345pt>
+<../src/results/visuals/04_sarsa_policy.png, id=274, 636.3045pt x 498.3345pt>
 File: ../src/results/visuals/04_sarsa_policy.png Graphic file (type png)
 <use ../src/results/visuals/04_sarsa_policy.png>
 Package luatex.def Info: ../src/results/visuals/04_sarsa_policy.png  used on in
-put line 522.
+put line 735.
 (luatex.def)             Requested size: 90.66461pt x 71.0058pt.
-<../src/results/visuals/06_sarsa_lambda_policy.png, id=259, 636.3045pt x 498.33
+<../src/results/visuals/06_sarsa_lambda_policy.png, id=275, 636.3045pt x 498.33
 45pt>
 File: ../src/results/visuals/06_sarsa_lambda_policy.png Graphic file (type png)
 
 <use ../src/results/visuals/06_sarsa_lambda_policy.png>
 Package luatex.def Info: ../src/results/visuals/06_sarsa_lambda_policy.png  use
-d on input line 522.
+d on input line 735.
 (luatex.def)             Requested size: 90.66461pt x 71.0058pt.
  [12
 
@@ -1114,23 +1120,17 @@ ts/visuals/06_sarsa_lambda_policy.png>]
 ] [14
 
 ]
-<../src/results/plots/seed_robustness_return.png, id=288, 722.7pt x 433.62pt>
+<../src/results/plots/seed_robustness_return.png, id=304, 722.7pt x 433.62pt>
 File: ../src/results/plots/seed_robustness_return.png Graphic file (type png)
 <use ../src/results/plots/seed_robustness_return.png>
 Package luatex.def Info: ../src/results/plots/seed_robustness_return.png  used 
-on input line 598.
+on input line 811.
 (luatex.def)             Requested size: 239.0021pt x 143.3994pt.
  [15
 
-<../src/results/plots/seed_robustness_return.png>]
-LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <8> not available
-(Font)              Font shape `TU/lmss/m/sl' tried instead on input line 636.
- [16
+<../src/results/plots/seed_robustness_return.png>] [16
 
 ] [17
-
-]
-[18
 
 ]
 \tf@nav=\write6
@@ -1142,7 +1142,8 @@ LaTeX Font Info:    Font shape `TU/lmss/m/it' in size <8> not available
 \tf@snm=\write8
 
 \openout8 = presentation.snm
- (./presentation.aux)
+
+(./presentation.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-01-19>
@@ -1152,40 +1153,43 @@ Package rerunfilecheck Info: File `presentation.out' has not changed.
 )
 
 Here is how much of LuaTeX's memory you used:
- 26376 strings out of 476076
+ 26370 strings out of 476076
  100000,953878 words of node,token memory allocated
- 15804 words of node memory still in use:
+ 15780 words of node memory still in use:
    111 hlist, 18 vlist, 8 rule, 123 disc, 11 local_par, 336 glue, 56 kern, 22 pe
-nalty, 1120 glyph, 390 attribute, 62 glue_spec, 390 attribute_list, 4 write, 174
+nalty, 1120 glyph, 384 attribute, 62 glue_spec, 384 attribute_list, 4 write, 174
  pdf_literal, 36 pdf_colorstack nodes
-   avail lists: 2:1343,3:1018,4:276,5:341,6:154,7:4607,8:54,9:1081,10:23,11:278
- 47944 multiletter control sequences out of 65536+600000
- 63 fonts using 4950799 bytes
- 128i,15n,116p,483b,1226s stack positions out of 10000i,1000n,20000p,200000b,200000s
-</usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmmono9-regular.otf
-></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans8-oblique.ot
-f></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans9-oblique.o
-tf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans9-regular.
-otf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans10-bold.o
-tf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans8-regular.
-otf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans10-regula
-r.otf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans12-regu
-lar.otf></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cmextra/
-cmex9.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmm
-i6.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.
-pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb
-></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></
-usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmss8.pfb></usr
-/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmss9.pfb></usr/lo
-cal/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></usr/local
-/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/local/te
-xlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/local/texli
-ve/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb></usr/local/texlive/
-2026/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb>
-Output written on presentation.pdf (18 pages, 1070602 bytes).
+   avail lists: 2:1433,3:1096,4:276,5:403,6:181,7:4700,8:51,9:1222,10:23,11:287
+ 47940 multiletter control sequences out of 65536+600000
+ 69 fonts using 5328839 bytes
+ 128i,15n,116p,472b,1226s stack positions out of 10000i,1000n,20000p,200000b,200000s
+</usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans8-oblique.otf
+></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans9-oblique.ot
+f></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans9-regular.o
+tf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans10-bold.ot
+f></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans8-regular.o
+tf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans10-regular
+.otf></usr/local/texlive/2026/texmf-dist/fonts/opentype/public/lm/lmsans12-regul
+ar.otf></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cmextra/c
+mex8.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cmextra
+/cmex9.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cm
+mi12.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi
+5.pfb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.p
+fb></usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi7.pfb>
+</usr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb></u
+sr/local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi9.pfb></usr/
+local/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmss8.pfb></usr/loc
+al/texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmss9.pfb></usr/local/
+texlive/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></usr/local/tex
+live/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb></usr/local/texliv
+e/2026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb></usr/local/texlive/2
+026/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pfb></usr/local/texlive/2026
+/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb></usr/local/texlive/2026/te
+xmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb>
+Output written on presentation.pdf (17 pages, 1097118 bytes).
 
-PDF statistics: 450 PDF objects out of 1000 (max. 8388607)
- 282 compressed objects within 3 object streams
- 43 named destinations out of 1000 (max. 1048576)
- 744 words of extra memory for PDF output out of 10000 (max. 100000000)
+PDF statistics: 463 PDF objects out of 1000 (max. 8388607)
+ 290 compressed objects within 3 object streams
+ 41 named destinations out of 1000 (max. 1048576)
+ 804 words of extra memory for PDF output out of 10000 (max. 100000000)
 
